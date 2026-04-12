@@ -2,6 +2,7 @@
 import logging
 from pathlib import Path
 
+
 def pre_configure_dashy(base_path: Path, selected_services: set[str], lan_ip: str):
     config_file = base_path / "config/dashy/conf.yml"
     config_file.parent.mkdir(parents=True, exist_ok=True)
@@ -80,6 +81,14 @@ sections:
     description: Request management for Jellyfin
     icon: fas fa-list
     url: http://{lan_ip}:5055
+    statusCheck: true""")
+
+    if "bazarr" in selected_services:
+        items.append(f"""
+  - title: Bazarr
+    description: Subtitle management
+    icon: fas fa-closed-captioning
+    url: http://{lan_ip}:6767
     statusCheck: true""")
 
     if "flaresolverr" in selected_services:

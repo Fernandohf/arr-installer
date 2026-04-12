@@ -7,6 +7,7 @@ from typing import Optional
 from ui import console, Panel
 from config import SERVICE_PORTS
 
+
 def create_folders(base_path: Path, selected_services: set[str]):
     from config import SERVICE_DIRS
 
@@ -17,16 +18,22 @@ def create_folders(base_path: Path, selected_services: set[str]):
         "sonarr": "config/sonarr",
         "jellyfin": "config/jellyfin",
         "jellyseerr": "config/jellyseerr",
+        "bazarr": "config/bazarr",
         "dashy": "config/dashy",
     }
-    dirs = [path for service, path in service_dirs.items() if service in selected_services]
-    if selected_services.intersection({"qbittorrent", "radarr", "sonarr", "jellyfin", "jellyseerr"}):
+    dirs = [
+        path for service, path in service_dirs.items() if service in selected_services
+    ]
+    if selected_services.intersection(
+        {"qbittorrent", "radarr", "sonarr", "jellyfin", "jellyseerr"}
+    ):
         dirs.extend(["data/torrents", "data/media/movies", "data/media/tv"])
 
     for d in dirs:
         (base_path / d).mkdir(parents=True, exist_ok=True)
     logging.info("Folder structure generated/verified successfully.")
     console.print("[green]Folder structure checked[/green]")
+
 
 def pre_configure_qbittorrent(base_path: Path):
     config_file = base_path / "config/qbittorrent/qBittorrent.conf"
@@ -49,6 +56,7 @@ WebUI\\AuthSubnetWhitelistEnabled=true
         config_file.parent.mkdir(parents=True, exist_ok=True)
         config_file.write_text(content)
         logging.info("Pre-configured qBittorrent default configurations.")
+
 
 def create_docker_compose(base_path: Path, timezone: str, selected_services: set[str]):
     services = f"""version: '3.8'
@@ -150,6 +158,22 @@ services:
       - 5055:5055
     restart: unless-stopped
 """
+    if "bazarr" in selected_services:
+        services += f"""
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ={timezone}
+    volumes:
+      - ./config/bazarr:/config
+      - ./data:/data
+    ports:
+      - 6767:6767
+    restart: unless-stopped
+"""
     if "flaresolverr" in selected_services:
         services += f"""
   flaresolverr:
@@ -181,12 +205,21 @@ services:
     logging.info("Created docker-compose.yml file successfully.")
     console.print("[green]Docker Compose file created[/green]")
 
+
 def run_docker(base_path: Path):
-    console.print(Panel.fit("[bold cyan]Launching Containers[/bold cyan]", border_style="cyan"))
+    console.print(
+        Panel.fit("[bold cyan]Launching Containers[/bold cyan]", border_style="cyan")
+    )
     console.print("[yellow]Starting Docker containers...[/yellow]")
     logging.info("Running docker compose up -d...")
     try:
-        res = subprocess.run(["docker", "compose", "up", "-d"], cwd=base_path, check=True, capture_output=True, text=True)
+        res = subprocess.run(
+            ["docker", "compose", "up", "-d"],
+            cwd=base_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         logging.debug(f"Docker Compose Stdout:\n{res.stdout}")
         logging.debug(f"Docker Compose Stderr:\n{res.stderr}")
         console.print("[green]Docker stack is running[/green]")
@@ -196,24 +229,44 @@ def run_docker(base_path: Path):
         error_msg = e.stderr or ""
         if "Conflict" in error_msg or "already in use" in error_msg:
             console.print("\n[bold red]Conflict Detected![/bold red] Containers exist.")
-            if questionary.confirm("Remove existing containers to proceed? (Data remains safe)", default=True).ask():
+            if questionary.confirm(
+                "Remove existing containers to proceed? (Data remains safe)",
+                default=True,
+            ).ask():
                 logging.info("User elected to run docker compose down.")
-                down_res = subprocess.run(["docker", "compose", "down"], cwd=base_path, check=False, capture_output=True, text=True)
+                down_res = subprocess.run(
+                    ["docker", "compose", "down"],
+                    cwd=base_path,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
                 logging.debug(f"Docker Compose down stderr:\n{down_res.stderr}")
                 try:
-                    up_res = subprocess.run(["docker", "compose", "up", "-d"], cwd=base_path, check=True, capture_output=True, text=True)
+                    up_res = subprocess.run(
+                        ["docker", "compose", "up", "-d"],
+                        cwd=base_path,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
                     logging.debug(f"Docker Compose up (retry) stderr:\n{up_res.stderr}")
                     console.print("[green]Docker stack is running[/green]")
                 except subprocess.CalledProcessError as e2:
                     logging.error(f"Failed again on retry: {e2.stderr}")
                     console.print(f"[red]Failed again: {e2.stderr}[/red]")
                     import sys
+
                     sys.exit(1)
             else:
                 logging.warning("User aborted during container conflict.")
                 import sys
+
                 sys.exit(1)
         else:
-            console.print(f"[bold red]Docker Error:[/bold red] Check arr_installer.log for details.")
+            console.print(
+                f"[bold red]Docker Error:[/bold red] Check arr_installer.log for details."
+            )
             import sys
+
             sys.exit(1)

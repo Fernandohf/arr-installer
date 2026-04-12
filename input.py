@@ -1,4 +1,5 @@
 # User input collection and validation
+import sys
 import questionary
 from pathlib import Path
 from datetime import datetime
@@ -8,14 +9,15 @@ from rich.panel import Panel
 from config import DEFAULT_INSTALL_PATH, SERVICE_CHOICES
 from ui import console, render_setup_summary
 
+
 def get_timezone_choices():
-    choices =[]
+    choices = []
     try:
         now = datetime.now()
         for zone in available_timezones():
             try:
                 z = ZoneInfo(zone)
-                offset = now.astimezone(z).strftime('%z')
+                offset = now.astimezone(z).strftime("%z")
                 pretty_offset = f"UTC{offset[:3]}:{offset[3:]}"
                 display_name = f"({pretty_offset}) {zone}"
                 choices.append((offset, display_name, zone))
@@ -25,16 +27,22 @@ def get_timezone_choices():
         pass
 
     if not choices:
-        fallback_zones =[
-            "America/Sao_Paulo", "America/New_York", "America/Los_Angeles",
-            "Europe/London", "Europe/Paris", "Asia/Tokyo", "UTC"
+        fallback_zones = [
+            "America/Sao_Paulo",
+            "America/New_York",
+            "America/Los_Angeles",
+            "Europe/London",
+            "Europe/Paris",
+            "Asia/Tokyo",
+            "UTC",
         ]
         for zone in fallback_zones:
             choices.append(("+0000", zone, zone))
 
     choices.sort(key=lambda x: x[2])  # Sort alphabetically by timezone name
     choices.sort(key=lambda x: x[0])  # Then sort by UTC offset
-    return[questionary.Choice(title=c[1], value=c[2]) for c in choices]
+    return [questionary.Choice(title=c[1], value=c[2]) for c in choices]
+
 
 def prompt_confirmed_password():
     while True:
@@ -51,6 +59,7 @@ def prompt_confirmed_password():
             )
         )
 
+
 def get_user_input():
     console.print(
         Panel.fit(
@@ -61,7 +70,9 @@ def get_user_input():
     )
     console.print("[dim]Detailed logs are being written to arr_installer.log[/dim]\n")
 
-    install_path = questionary.text("Where do you want to install the server?", default=DEFAULT_INSTALL_PATH).ask()
+    install_path = questionary.text(
+        "Where do you want to install the server?", default=DEFAULT_INSTALL_PATH
+    ).ask()
 
     tz_choices = get_timezone_choices()
     default_tz = next((c for c in tz_choices if "Sao_Paulo" in c.value), tz_choices[0])
@@ -75,15 +86,20 @@ def get_user_input():
 
     # Convert SERVICE_CHOICES to questionary format
     service_choices = [
-        questionary.Choice(service["name"], checked=service["checked"], value=service["value"])
+        questionary.Choice(
+            service["name"], checked=service["checked"], value=service["value"]
+        )
         for service in SERVICE_CHOICES
     ]
 
-    selected_services = set(questionary.checkbox(
-        "Select the services to install:",
-        choices=service_choices,
-        validate=lambda value: True if value else "Select at least one service.",
-    ).ask() or [])
+    selected_services = set(
+        questionary.checkbox(
+            "Select the services to install:",
+            choices=service_choices,
+            validate=lambda value: True if value else "Select at least one service.",
+        ).ask()
+        or []
+    )
 
     if "jellyseerr" in selected_services:
         selected_services.update({"jellyfin", "radarr", "sonarr"})
@@ -102,9 +118,26 @@ def get_user_input():
     )
     global_user = questionary.text("Admin Username:").ask()
     global_pass = prompt_confirmed_password()
-    global_email = questionary.text("Admin Email (used by Jellyseerr/Dashy):", default="admin@example.com").ask()
+    global_email = questionary.text(
+        "Admin Email (used by Jellyseerr/Dashy):", default="admin@example.com"
+    ).ask()
 
     console.print("")
-    console.print(render_setup_summary(Path(install_path), timezone, selected_services, global_user, global_email))
+    console.print(
+        render_setup_summary(
+            Path(install_path), timezone, selected_services, global_user, global_email
+        )
+    )
 
-    return Path(install_path), timezone, selected_services, global_user, global_pass, global_email
+    if not questionary.confirm("Proceed with installation?", default=True).ask():
+        console.print("[dim]Installation cancelled by user.[/dim]")
+        sys.exit(0)
+
+    return (
+        Path(install_path),
+        timezone,
+        selected_services,
+        global_user,
+        global_pass,
+        global_email,
+    )

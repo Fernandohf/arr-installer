@@ -26,6 +26,7 @@ This project does more than generate containers. It also waits for first boot, e
 - **Sonarr** - TV series collection manager
 - **Jellyfin** - Media server
 - **Jellyseerr** - Request management for Jellyfin
+- **Bazarr** - Subtitle management
 - **FlareSolverr** - Cloudflare bypass for indexers
 - **Dashy** - Dashboard for all services
 
@@ -36,7 +37,7 @@ This project does more than generate containers. It also waits for first boot, e
 - Shared admin credential setup for Jellyfin, Prowlarr, Radarr, and Sonarr
 - Password confirmation prompt to avoid credential typos
 - Automatic API key extraction and first-boot waiting
-- Automatic linking between Prowlarr, Sonarr, and Radarr
+- Automatic linking between Prowlarr, Sonarr, Radarr, and Bazarr
 - Automatic qBittorrent download-client setup in supported apps
 - Optional Jellyseerr bootstrap using Jellyfin, Radarr, and Sonarr
 - Optional Dashy config generation using the detected LAN IP
@@ -112,6 +113,7 @@ Server/
 │   ├── sonarr/
 │   ├── jellyfin/
 │   ├── jellyseerr/
+│   ├── bazarr/
 │   └── dashy/
 └── data/
     ├── torrents/
