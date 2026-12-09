@@ -268,6 +268,9 @@ def prepare_hermes(install_path: Path, s: HermesSettings, selected_services: set
         (data / "config.yaml").write_text(_render_config(s), encoding="utf-8")
         (data / "SOUL.md").write_text((TEMPLATES / "SOUL.md").read_text(encoding="utf-8"), encoding="utf-8")
         _write_secret(data / ".env", _render_env(s), 0o600)
+        # Mount point of the read-only arr-stack skills. If the container runtime creates it
+        # instead, it is root-owned and Hermes cannot sync its bundled skills into /opt/data/skills.
+        (data / "skills").mkdir(exist_ok=True)
         logging.info("Hermes-Arr agent home initialized.")
     else:
         s.notes.append(
@@ -279,6 +282,9 @@ def prepare_hermes(install_path: Path, s: HermesSettings, selected_services: set
         try:
             if first_install:
                 _privileged(["chown", "-R", f"{s.uid}:{s.gid}", str(data)])
+            # Every run: create or repair the skills mount point (installs made before this fix
+            # have it root-owned), without walking the rest of the agent home.
+            _privileged(["install", "-d", "-o", str(s.uid), "-g", str(s.gid), str(data / "skills")])
             _privileged(["chgrp", str(s.gid), str(provision)])
             _privileged(["chmod", "2750", str(provision)])  # setgid: new files inherit the group
         except (subprocess.CalledProcessError, FileNotFoundError) as e:
