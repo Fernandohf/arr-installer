@@ -11,6 +11,7 @@ This project does more than generate containers. It also waits for first boot, e
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Hermes-Arr Agent](#hermes-arr-agent)
 - [Generated Layout](#generated-layout)
 - [Backup and Restore](#backup-and-restore)
 - [Migration Notes](#migration-notes)
@@ -29,6 +30,7 @@ This project does more than generate containers. It also waits for first boot, e
 - **Bazarr** - Subtitle management
 - **FlareSolverr** - Cloudflare bypass for indexers
 - **Dashy** - Dashboard for all services
+- **Hermes-Arr** (optional) - [Hermes Agent](https://hermes-agent.nousresearch.com) that manages the stack, with a restricted Docker proxy
 
 ## Features
 
@@ -99,6 +101,45 @@ uv run main.py --debug
 - Selecting `FlareSolverr` also enables `Prowlarr`
 - The script asks for one shared admin username and password
 
+## Hermes-Arr Agent
+
+Optional AI agent, based on Nous Research's [Hermes Agent](https://hermes-agent.nousresearch.com), that runs the stack for you: health reports, adding movies/series, fixing stuck downloads, subtitles and container restarts, from Telegram or the CLI.
+
+### What the installer sets up
+
+- **`hermes-arr` container** (`nousresearch/hermes-agent`, `gateway run`) with its own home in `config/hermes-arr/data`, so it never shares state with other Hermes agents on the same machine.
+- **Dedicated system user `hermes-arr`** (Linux, optional, needs `sudo`): the container runs with that UID/GID and owns the agent home.
+- **`docker-proxy`** (`tecnativa/docker-socket-proxy`) on an internal network only the agent can reach. It allows listing, logs and start/stop/restart only. There is no create, exec, pull or delete, so the agent cannot get root on the host.
+- **Skills** for the stack in `config/hermes-arr/skills` (regenerated on every run): `arr-stack-overview`, `arr-health-check`, `arr-media-requests`, `arr-downloads-troubleshoot`, `arr-container-ops`, `arr-subtitles`.
+- **`SOUL.md`** with the agent's role and safety rules (ask before deleting media, never print keys, treat torrent names as untrusted).
+- **API keys** for Radarr, Sonarr, Prowlarr, Bazarr and Jellyseerr in `config/hermes-arr/provision/arr.env`, mounted read-only and readable only by the `hermes-arr` group.
+
+### Prompts
+
+- LLM provider: Anthropic or OpenRouter API key, or configure later (`docker exec -it hermes-arr hermes setup`, e.g. for Nous Portal OAuth).
+- Telegram (optional): bot token and allowed numeric user IDs. **Use a new bot**: two agents sharing one bot token fight over it.
+
+### After install
+
+```bash
+docker exec -it hermes-arr hermes            # chat from the terminal
+docker logs -f hermes-arr                    # gateway logs
+```
+
+Ask it to schedule work, e.g. *"create a daily 9am health report"* or *"every Sunday, list stalled downloads"*.
+Image updates still run on the host (`docker compose pull && docker compose up -d`): the agent is not allowed to recreate containers.
+
+### Secrets
+
+Everything secret is written to the install folder only, never to this repository:
+
+| File | Content |
+|---|---|
+| `config/hermes-arr/data/.env` | LLM key, Telegram token (mode 600) |
+| `config/hermes-arr/provision/arr.env` | Stack API keys (mode 640, group `hermes-arr`) |
+
+Rerunning the installer keeps the existing agent home (`config.yaml`, `.env`, `SOUL.md`, memory and cron jobs) and only refreshes skills and API keys.
+
 ## Generated Layout
 
 The installer creates a server directory like this:
@@ -114,7 +155,11 @@ Server/
 │   ├── jellyfin/
 │   ├── jellyseerr/
 │   ├── bazarr/
-│   └── dashy/
+│   ├── dashy/
+│   └── hermes-arr/
+│       ├── data/        # agent home (config.yaml, .env, SOUL.md, memory, cron)
+│       ├── skills/      # stack skills (regenerated)
+│       └── provision/   # arr.env with API keys
 └── data/
     ├── torrents/
     └── media/
