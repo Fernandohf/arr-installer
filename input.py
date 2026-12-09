@@ -122,10 +122,21 @@ def get_user_input():
         "Admin Email (used by Jellyseerr/Dashy):", default="admin@example.com"
     ).ask()
 
+    hermes_settings = None
+    if "hermes" in selected_services:
+        from services.hermes import prompt_hermes_settings
+
+        hermes_settings = prompt_hermes_settings()
+
     console.print("")
     console.print(
         render_setup_summary(
-            Path(install_path), timezone, selected_services, global_user, global_email
+            Path(install_path),
+            timezone,
+            selected_services,
+            global_user,
+            global_email,
+            hermes_settings,
         )
     )
 
@@ -140,4 +151,5 @@ def get_user_input():
         global_user,
         global_pass,
         global_email,
+        hermes_settings,
     )

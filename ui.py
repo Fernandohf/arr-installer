@@ -68,6 +68,7 @@ def render_setup_summary(
     selected_services: set[str],
     global_user: str,
     global_email: str,
+    hermes_settings=None,
 ):
     service_list = ", ".join(sorted(service.title() for service in selected_services))
     summary = Table.grid(padding=(0, 2))
@@ -78,6 +79,21 @@ def render_setup_summary(
     summary.add_row("Admin User", global_user)
     summary.add_row("Admin Email", global_email)
     summary.add_row("Services", service_list)
+    if hermes_settings is not None:
+        llm = (
+            f"{hermes_settings.provider} / {hermes_settings.model}"
+            if hermes_settings.provider
+            else "configure later"
+        )
+        summary.add_row("Hermes LLM", llm)
+        summary.add_row(
+            "Hermes Telegram",
+            "enabled" if hermes_settings.telegram_token else "disabled",
+        )
+        summary.add_row(
+            "Hermes user",
+            "hermes-arr (dedicated)" if hermes_settings.dedicated_user else "default UID",
+        )
     return Panel(
         summary,
         title="Configuration Summary",
@@ -87,7 +103,11 @@ def render_setup_summary(
 
 
 def render_next_steps_panel(
-    lan_ip: str, selected_services: set[str], include_dashy: bool, include_qbit: bool
+    lan_ip: str,
+    selected_services: set[str],
+    include_dashy: bool,
+    include_qbit: bool,
+    hermes_settings=None,
 ):
     lines = []
     if include_dashy:

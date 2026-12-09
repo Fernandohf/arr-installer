@@ -11,23 +11,15 @@ from config import SERVICE_PORTS
 def create_folders(base_path: Path, selected_services: set[str]):
     from config import SERVICE_DIRS
 
-    service_dirs = {
-        "qbittorrent": "config/qbittorrent",
-        "prowlarr": "config/prowlarr",
-        "radarr": "config/radarr",
-        "sonarr": "config/sonarr",
-        "jellyfin": "config/jellyfin",
-        "jellyseerr": "config/jellyseerr",
-        "bazarr": "config/bazarr",
-        "dashy": "config/dashy",
-    }
     dirs = [
-        path for service, path in service_dirs.items() if service in selected_services
+        path for service, path in SERVICE_DIRS.items() if service in selected_services
     ]
     if selected_services.intersection(
         {"qbittorrent", "radarr", "sonarr", "jellyfin", "jellyseerr"}
     ):
         dirs.extend(["data/torrents", "data/media/movies", "data/media/tv"])
+    if "hermes" in selected_services:
+        dirs.append("data")  # mounted read-only in hermes-arr for disk checks
 
     for d in dirs:
         (base_path / d).mkdir(parents=True, exist_ok=True)
@@ -58,7 +50,9 @@ WebUI\\AuthSubnetWhitelistEnabled=true
         logging.info("Pre-configured qBittorrent default configurations.")
 
 
-def create_docker_compose(base_path: Path, timezone: str, selected_services: set[str]):
+def create_docker_compose(
+    base_path: Path, timezone: str, selected_services: set[str], hermes_settings=None
+):
     services = f"""version: '3.8'
 
 services:
@@ -201,6 +195,11 @@ services:
       - 4000:8080
     restart: unless-stopped
 """
+    if "hermes" in selected_services and hermes_settings is not None:
+        from services.hermes import hermes_compose, HERMES_NETWORKS
+
+        services += hermes_compose(timezone, hermes_settings)
+        services += HERMES_NETWORKS
     (base_path / "docker-compose.yml").write_text(services)
     logging.info("Created docker-compose.yml file successfully.")
     console.print("[green]Docker Compose file created[/green]")

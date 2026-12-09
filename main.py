@@ -26,6 +26,12 @@ from services.dashy import pre_configure_dashy
 from services.jellyfin import boot_and_auth_jellyfin
 from services.jellyseerr import boot_jellyseerr_bootstrap, configure_jellyseerr
 from services.arr_services import boot_and_auth_servarr
+from services.hermes import (
+    ensure_hermes_user,
+    prepare_hermes,
+    write_hermes_credentials,
+    is_hermes_running,
+)
 from api import (
     configure_prowlarr_app,
     configure_prowlarr_flaresolverr,
@@ -91,6 +97,7 @@ def main(verbose=False, debug=False):
         global_user,
         global_pass,
         global_email,
+        hermes_settings,
     ) = get_user_input()
 
     # Check if docker-compose.yml already exists
@@ -110,6 +117,7 @@ def main(verbose=False, debug=False):
     include_dashy = "dashy" in selected_services
     configure_js = "jellyseerr" in selected_services
     include_qbit = "qbittorrent" in selected_services
+    include_hermes = hermes_settings is not None
 
     lan_ip = get_lan_ip()
 
@@ -118,8 +126,11 @@ def main(verbose=False, debug=False):
         pre_configure_qbittorrent(install_path)
     if include_dashy:
         pre_configure_dashy(install_path, selected_services, lan_ip)
+    if include_hermes:
+        ensure_hermes_user(hermes_settings)
+        prepare_hermes(install_path, hermes_settings, selected_services, timezone)
 
-    create_docker_compose(install_path, timezone, selected_services)
+    create_docker_compose(install_path, timezone, selected_services, hermes_settings)
     run_docker(install_path)
 
     console.print("")
@@ -193,6 +204,14 @@ def main(verbose=False, debug=False):
             "api": "success",
             "auth": "N/A",
             "link": "Dashboard ready",
+        }
+
+    if include_hermes:
+        status_data["Hermes-Arr"] = {
+            "url": "Telegram" if hermes_settings.telegram_token else "docker exec",
+            "api": "pending",
+            "auth": "pending",
+            "link": "pending",
         }
 
     def generate_table():
@@ -437,12 +456,37 @@ def main(verbose=False, debug=False):
         elif configure_js:
             update_status("Jellyseerr", "link", "error", "Missing dependencies")
 
+        if include_hermes:
+            update_status("Hermes-Arr", "auth", "in_progress", "Writing API keys")
+            count = write_hermes_credentials(install_path, keys, hermes_settings)
+            update_status(
+                "Hermes-Arr",
+                "auth",
+                "success" if count else "warning",
+                f"{count} API keys provisioned",
+            )
+            running = is_hermes_running()
+            update_status(
+                "Hermes-Arr",
+                "api",
+                "success" if running else "error",
+                "Container running" if running else "Not running (see logs)",
+            )
+            if not hermes_settings.provider:
+                update_status("Hermes-Arr", "link", "warning", "LLM not configured")
+            elif hermes_settings.telegram_token:
+                update_status("Hermes-Arr", "link", "success", "Telegram gateway")
+            else:
+                update_status("Hermes-Arr", "link", "info", "CLI only")
+
         time.sleep(1)
         logging.info("--- Installer Script Session Complete ---")
 
     console.print("")
     console.print(
-        render_next_steps_panel(lan_ip, selected_services, include_dashy, include_qbit)
+        render_next_steps_panel(
+            lan_ip, selected_services, include_dashy, include_qbit, hermes_settings
+        )
     )
 
 

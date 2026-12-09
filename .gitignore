@@ -9,3 +9,14 @@ wheels/
 # Virtual environments
 .venv
 arr_installer.log
+
+# Never commit secrets or a generated server (this repository is public)
+.env
+.env.*
+*.env
+docker-compose.yml
+/config/
+/data/
+Server/
+*.key
+*.pem

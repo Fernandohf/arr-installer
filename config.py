@@ -58,7 +58,21 @@ SERVICE_CHOICES = [
         "checked": True,
         "description": "Dashboard for all services",
     },
+    {
+        "name": "Hermes-Arr",
+        "value": "hermes",
+        "checked": False,
+        "description": "AI agent (Hermes) that manages the stack, with a restricted Docker proxy",
+    },
 ]
+
+# Hermes-Arr agent
+HERMES_NAME = "hermes-arr"  # container name and dedicated system user
+HERMES_IMAGE = "nousresearch/hermes-agent:latest"
+DOCKER_PROXY_IMAGE = "tecnativa/docker-socket-proxy:latest"
+HERMES_DIR = "config/hermes-arr"  # data/ (agent home), skills/, provision/ (secrets)
+DEFAULT_PUID = 1000
+DEFAULT_PGID = 1000
 
 # Default paths
 DEFAULT_INSTALL_PATH = "C:\\Server" if os.name == "nt" else "/opt/server"
@@ -86,4 +100,5 @@ SERVICE_DIRS = {
     "jellyseerr": "config/jellyseerr",
     "bazarr": "config/bazarr",
     "dashy": "config/dashy",
+    "hermes": HERMES_DIR,
 }
